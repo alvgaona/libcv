@@ -127,6 +127,14 @@ CVDEF CvImage *cv_copy(const CvImage *img);
 CVDEF void cv_deep_copy(CvImage *out, const CvImage *src);
 CVDEF CvImage *cv_rdeep_copy(const CvImage *img);
 
+/* Color conversion */
+
+// Convert an RGB (3-channel) or RGBA (4-channel, alpha ignored) image to a
+// single-channel grayscale image using ITU-R BT.601 luma weights. dst must be
+// preallocated with 1 channel, the same dimensions and dtype as src.
+CVDEF void cv_gray(CvImage *dst, const CvImage *src);
+CVDEF CvImage *cv_rgray(const CvImage *src);
+
 #ifdef CV_IMPLEMENTATION
 
 #include <stdlib.h>
@@ -248,6 +256,60 @@ CVDEF CvImage *cv_rdeep_copy(const CvImage *img) {
   CvImage *out = cv_image(img->width, img->height, img->channels, img->dtype);
   cv_deep_copy(out, img);
   return out;
+}
+
+/* Color conversion */
+
+// ITU-R BT.601 luma weights
+#define CV_LUMA_R 0.299f
+#define CV_LUMA_G 0.587f
+#define CV_LUMA_B 0.114f
+
+static void cv__gray_u8(CvImage *dst, const CvImage *src) {
+  for (int y = 0; y < src->height; y++) {
+    for (int x = 0; x < src->width; x++) {
+      float r = (float)CV_AT_U8(src, x, y, 0);
+      float g = (float)CV_AT_U8(src, x, y, 1);
+      float b = (float)CV_AT_U8(src, x, y, 2);
+      float l = CV_LUMA_R * r + CV_LUMA_G * g + CV_LUMA_B * b;
+      CV_AT_U8(dst, x, y, 0) = (uint8_t)(l + 0.5f);
+    }
+  }
+}
+
+static void cv__gray_f32(CvImage *dst, const CvImage *src) {
+  for (int y = 0; y < src->height; y++) {
+    for (int x = 0; x < src->width; x++) {
+      float r = CV_AT_F32(src, x, y, 0);
+      float g = CV_AT_F32(src, x, y, 1);
+      float b = CV_AT_F32(src, x, y, 2);
+      CV_AT_F32(dst, x, y, 0) = CV_LUMA_R * r + CV_LUMA_G * g + CV_LUMA_B * b;
+    }
+  }
+}
+
+CVDEF void cv_gray(CvImage *dst, const CvImage *src) {
+  CV_ASSERT_IMAGE(src);
+  CV_ASSERT_IMAGE(dst);
+  CV_ASSERT(src->channels == 3 || src->channels == 4);
+  CV_ASSERT(dst->channels == 1);
+  CV_ASSERT(dst->width == src->width && dst->height == src->height);
+  CV_ASSERT(dst->dtype == src->dtype);
+  switch (src->dtype) {
+  case CV_U8:
+    cv__gray_u8(dst, src);
+    break;
+  case CV_F32:
+    cv__gray_f32(dst, src);
+    break;
+  }
+}
+
+CVDEF CvImage *cv_rgray(const CvImage *src) {
+  CV_ASSERT_IMAGE(src);
+  CvImage *dst = cv_image(src->width, src->height, 1, src->dtype);
+  cv_gray(dst, src);
+  return dst;
 }
 
 #endif // CV_IMPLEMENTATION
