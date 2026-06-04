@@ -1,0 +1,32 @@
+context:
+  name: libcv
+  version: "0.1.0"
+
+package:
+  name: ${{ name }}
+  version: ${{ version }}
+
+source:
+  url: https://github.com/alvgaona/${{ name }}/archive/v${{ version }}.tar.gz
+  sha256: ${{ env.get("ARCHIVE_SHA256") }}
+
+build:
+  number: 0
+  noarch: generic
+  skip:
+    - win
+  script:
+    - mkdir -p $PREFIX/include
+    - cp cv.h $PREFIX/include/cv.h
+
+tests:
+  - package_contents:
+      include:
+        - cv.h
+
+about:
+  homepage: https://github.com/alvgaona/libcv
+  license: Apache-2.0
+  license_file: LICENSE
+  summary: stb-style single-header computer vision library in pure C
+  repository: https://github.com/alvgaona/libcv
